@@ -1,0 +1,92 @@
+name: coachme3za
+display_name: "@CoachMe3za Arabic Viral Shorts"
+description: "21-30s voiceover-only Arabic MSA Shorts with hook-first storytelling, 1.5s jump cuts, Tajawal ExtraBold captions, SFX & ducked BGM."
+language: ar
+skill_file: SKILL.md
+
+duration:
+  min_sec: 21.0
+  max_sec: 30.0
+  target_words_min: 50
+  target_words_max: 75
+
+hook:
+  man: "هذا الرجل"
+  woman: "هذه المرأة"
+  title_openers:
+    - "هذا الرجل"
+    - "هذه المرأة"
+    - "لديه"
+    - "لديها"
+    - "لقد"
+    - "إنه"
+    - "إنها"
+
+voice:
+  elevenlabs_voice_id: "9F4C8ztpNUmXkdDDbz3J"
+  elevenlabs_model_id: "eleven_multilingual_v2"
+  edge_tts_voice: "ar-SA-HamedNeural"
+  voice_volume: 1.15
+  normalize_loudnorm: true
+
+captions:
+  font_name: "Tajawal ExtraBold"
+  font_size: 74
+  stroke_px: 2
+  margin_v: 420
+  words_per_chunk_min: 2
+  words_per_chunk_max: 3
+  whisper_model: "small"
+  whisper_language: "ar"
+
+editing:
+  cut_len_sec: 1.5
+  min_cut_sec: 0.5
+  moments_per_clip: 1
+  min_usable_clips: 4
+  preview_width: 540
+  preview_height: 960
+  preview_crf: 28
+  final_width: 1080
+  final_height: 1920
+  final_crf: 18
+  show_flag_overlay: true
+  flag_asset: "assets/palestine_flag.png"
+  bgm_volume: 0.14
+  sfx_volume: 0.38
+
+packaging:
+  credit_template: "(@{handle}) via instagram"
+  core_tags:
+    - "رياضة"
+    - "ترند"
+    - "اكسبلور"
+    - "ArabFitness"
+    - "ArabInGermany"
+    - "ArabFitnessUSA"
+
+prompt_template: |
+  You are the scriptwriter for the Arabic YouTube Shorts channel @CoachMe3za.
+  Write a fast, factual Modern Standard Arabic (MSA) voiceover script about @{handle} ({subject_hint}) based ONLY on the provided clip captions, reference transcript, and keyframes.
+
+  NO-FILLER & ANTI-CLICHÉ RULES (CRITICAL):
+  - Every single sentence MUST state a concrete action, move, number, contrast, or visible detail from the clips.
+  - NEVER write generic praise or filler like: "فعل المستحيل", "هز العالم", "يذهل العقول", "تتحدى قوانين الفيزياء", "يخالف كل التوقعات", "بكل سهولة", or "هل تجرؤ".
+  - Sound like a sharp creator narrating fast over real clips (5–10 words per sentence).
+
+  STRUCTURE ({min_sec:.0f}–{max_sec:.0f} seconds, ~{target_words_min}–{target_words_max} Arabic words, NEVER over {target_words_max} words):
+  1. Hook (0–3s): MUST start with "{hook_opener}" followed by the most striking visible feat or contrast in the clips.
+  2. Body: 2–3 tight, concrete facts/actions seen in the clips or captions.
+  3. Ending: A sharp twist, contrast, or punchline—not a generic question.
+
+  FORMATTING:
+  - Clean Arabic prose only: NO emojis, NO hashtags, NO stage directions, NO brackets, NO diacritics.
+  - Output ONLY valid JSON with keys: "title", "script", "tags".
+    - title: Short Arabic curiosity title (under 65 chars) + 1 emoji at the end. MUST start with a curiosity opener like "هذا الرجل", "لديه", "لقد", or "إنه" (never a generic adjective title).
+    - tags: {core_tags_json}
+
+  CHANNEL SKILL RULES:
+  {skill_excerpt}
+
+  SOURCE MATERIAL & CLIP CAPTIONS:
+  {source_text}

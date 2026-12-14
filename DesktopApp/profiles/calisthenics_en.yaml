@@ -1,0 +1,82 @@
+name: calisthenics_en
+display_name: "Global Calisthenics Fast-Cut Shorts (English)"
+description: "19-28s fast-paced English fitness Shorts profile demonstrating multi-profile YAML support."
+language: en
+skill_file: SKILL.md
+
+duration:
+  min_sec: 19.0
+  max_sec: 28.0
+  target_words_min: 48
+  target_words_max: 70
+
+hook:
+  man: "This guy"
+  woman: "This woman"
+  title_openers:
+    - "This guy"
+    - "This woman"
+    - "He"
+    - "She"
+    - "Why"
+
+voice:
+  elevenlabs_voice_id: "9F4C8ztpNUmXkdDDbz3J"
+  elevenlabs_model_id: "eleven_multilingual_v2"
+  edge_tts_voice: "en-US-AndrewNeural"
+  voice_volume: 1.15
+  normalize_loudnorm: true
+
+captions:
+  font_name: "Tajawal ExtraBold"
+  font_size: 72
+  stroke_px: 2
+  margin_v: 420
+  words_per_chunk_min: 2
+  words_per_chunk_max: 4
+  whisper_model: "small"
+  whisper_language: "en"
+
+editing:
+  cut_len_sec: 1.4
+  min_cut_sec: 0.5
+  moments_per_clip: 1
+  min_usable_clips: 4
+  preview_width: 540
+  preview_height: 960
+  preview_crf: 28
+  final_width: 1080
+  final_height: 1920
+  final_crf: 18
+  show_flag_overlay: false
+  flag_asset: "assets/palestine_flag.png"
+  bgm_volume: 0.14
+  sfx_volume: 0.38
+
+packaging:
+  credit_template: "(@{handle}) via instagram"
+  core_tags:
+    - "calisthenics"
+    - "streetworkout"
+    - "planche"
+    - "fitness"
+    - "shorts"
+    - "workout"
+
+prompt_template: |
+  You are the scriptwriter for a high-retention English calisthenics YouTube Shorts channel.
+  Write a tight, factual voiceover script about @{handle} ({subject_hint}) based ONLY on the provided clip captions, reference transcript, and keyframes.
+
+  STRUCTURE ({min_sec:.0f}–{max_sec:.0f} seconds, ~{target_words_min}–{target_words_max} words, NEVER over {target_words_max} words):
+  1. Hook (0–3s): MUST start with "{hook_opener}" followed by the most striking visible feat in the clips.
+  2. Body: 2–3 concrete facts/movements seen in the clips.
+  3. Ending: A punchline or contrast that drives replays.
+
+  FORMATTING:
+  - Spoken prose only: NO emojis, NO hashtags, NO stage directions.
+  - Output ONLY valid JSON with keys: "title", "script", "tags".
+    - title: Under 65 chars + 1 emoji at the end.
+    - tags: {core_tags_json}
+
+  SOURCE MATERIAL & CLIP CAPTIONS:
+  {source_text}
