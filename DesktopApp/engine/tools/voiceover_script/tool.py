@@ -107,7 +107,12 @@ class VoiceoverScriptTool(BaseTool):
         handle = params["handle"].strip().lstrip("@") or "creator"
         prof_path = PROFILES_DIR / f"{params['profile']}.yaml"
         prof = yaml.safe_load(prof_path.read_text(encoding="utf-8")) if prof_path.exists() else {}
-        skill_md = ctx.skill_path.read_text(encoding="utf-8") if ctx.skill_path.exists() else ""
+        if ctx.skill_path.exists():
+            skill_md = ctx.skill_path.read_text(encoding="utf-8")
+        elif (ctx.skill_path.parent / "SKILL.example.md").exists():
+            skill_md = (ctx.skill_path.parent / "SKILL.example.md").read_text(encoding="utf-8")
+        else:
+            skill_md = ""
 
         source_parts: list[str] = []
         if params["topic"].strip():
