@@ -10,10 +10,12 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      HF_TOKEN: ${HF_TOKEN:-}
       VIDEO_STUDIO_TOKEN: ${VIDEO_STUDIO_TOKEN:-}
       VIDEO_STUDIO_MAX_UPLOAD_MB: ${VIDEO_STUDIO_MAX_UPLOAD_MB:-250}
     volumes:
       - ./out:/app/out
+      - hf_cache:/root/.cache/huggingface
     restart: unless-stopped
 
   frontend:
@@ -26,3 +28,6 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  hf_cache:

@@ -91,6 +91,7 @@ docker compose up --build
 - **`add_captions`** — Local `faster-whisper` (CPU `int8`) + `difflib` script spell-correction + sentence-split `.ass` subtitles (export or burn-in)
 - **`ig_downloader`** — `@handle` or Reel URLs downloader & view-ranker (`out/<handle>/` + `metadata.json`)
 - **`feed_skill`** — View or append new production rules, benchmarks, and learnings directly into `SKILL.md`
+- **`wan_generate`** — Local Text-to-Video & Image-to-Video using `Wan-AI/Wan2.2-TI2V-5B-Diffusers` (works in both Tkinter Desktop App and Dockerized Web Studio)
 
 ---
 

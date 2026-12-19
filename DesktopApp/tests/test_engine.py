@@ -63,6 +63,7 @@ def test_engine_discovers_all_seven_tools(studio_env):
         "upscale",
         "voiceover_maker",
         "voiceover_script",
+        "wan_generate",
     }
 
 
@@ -178,3 +179,37 @@ def test_feed_skill_tool_view_and_append(studio_env):
     )
     text = updated.data.decode("utf-8")
     assert "**Audio Ducking:** Keep BGM at 14% under Dan voiceover." in text
+
+
+def test_wan_generate_tool_mocked_pipeline(studio_env, monkeypatch):
+    eng = Engine()
+
+    class FakeGenerator:
+        def manual_seed(self, seed):
+            return self
+
+    class FakeTorch:
+        @staticmethod
+        def Generator(device="cpu"):
+            return FakeGenerator()
+
+    def fake_pipe(**_kwargs):
+        class Out:
+            frames = [[]]
+        return Out()
+
+    def fake_export(_frames, out_path, fps=24):
+        _make_mp4(Path(out_path), duration_sec=1.5)
+
+    monkeypatch.setattr(
+        "engine.tools.wan_generate.tool._load_wan_pipeline",
+        lambda **_kw: (fake_pipe, FakeTorch, lambda p: p, fake_export),
+    )
+    out = eng.run(
+        "wan_generate",
+        None,
+        {"prompt": "A calisthenics athlete doing a planche on the beach", "seed": 42},
+    )
+    assert out.kind == "video"
+    assert out.metadata["mode"] == "text-to-video"
+    assert len(out.data) > 1000

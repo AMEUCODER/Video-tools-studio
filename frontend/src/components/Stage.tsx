@@ -38,6 +38,8 @@ export function Stage({ tool, inputFile, inputUrl, result, busy, onPickFile }: P
         ) : inputUrl ? (
           inputFile?.type.startsWith('audio/') ? (
             <audio src={inputUrl} controls />
+          ) : inputFile?.type.startsWith('image/') ? (
+            <img src={inputUrl} alt="Reference input" className="media-preview" />
           ) : (
             <video src={inputUrl} controls className="media-preview" />
           )

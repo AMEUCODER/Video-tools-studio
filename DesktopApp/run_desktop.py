@@ -267,8 +267,11 @@ class VideoStudioApp(tk.Tk):
 
     def _pick_file(self) -> None:
         path = filedialog.askopenfilename(
-            title="Select Video or Audio",
-            filetypes=[("Media Files", "*.mp4 *.mov *.mkv *.webm *.mp3 *.wav *.m4a"), ("All Files", "*.*")],
+            title="Select Video, Audio, or Reference Image",
+            filetypes=[
+                ("Media & Image Files", "*.mp4 *.mov *.mkv *.webm *.mp3 *.wav *.m4a *.png *.jpg *.jpeg *.webp"),
+                ("All Files", "*.*"),
+            ],
         )
         if path:
             self.input_path = Path(path)

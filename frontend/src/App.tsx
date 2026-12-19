@@ -132,7 +132,7 @@ export function App() {
       <input
         ref={fileRef}
         type="file"
-        accept="video/*,audio/*"
+        accept="video/*,audio/*,image/*"
         hidden
         onChange={(e) => onFileSelected(e.target.files?.[0])}
       />
