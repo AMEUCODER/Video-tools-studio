@@ -1,6 +1,7 @@
-"""Wan 2.2 TI2V-5B local video generation tool (Text-to-Video & Image-to-Video)."""
+"""Wan 2.2 TI2V-5B video generation tool (Cloud HF Inference for 2GB VRAM laptops + optional local Diffusers)."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,47 @@ _RESOLUTIONS = {
 _PIPE_CACHE: dict[tuple[str, str, bool, bool], Any] = {}
 
 
+def _run_hf_inference(
+    model_id: str,
+    prompt: str,
+    hf_token: str,
+    input_path: Path | None,
+    has_image: bool,
+    out_mp4: Path,
+) -> None:
+    try:
+        from huggingface_hub import InferenceClient
+    except ImportError as exc:
+        raise ModelUnavailable(
+            "huggingface_hub is not installed. Run: pip install --upgrade huggingface_hub"
+        ) from exc
+
+    token = (hf_token or os.getenv("HF_TOKEN", "")).strip()
+    if not token:
+        raise ModelUnavailable(
+            "HF_TOKEN is required for Hugging Face Inference Providers. "
+            "Set HF_TOKEN in .env or paste it into the 'HF Token' field "
+            "(create a token with 'Make calls to Inference Providers' permission at huggingface.co/settings/tokens)."
+        )
+
+    client = InferenceClient(provider="auto", api_key=token)
+    if has_image and input_path is not None:
+        video_bytes = client.image_to_video(
+            image=input_path.read_bytes(),
+            prompt=prompt,
+            model=model_id,
+        )
+    else:
+        video_bytes = client.text_to_video(
+            prompt=prompt,
+            model=model_id,
+        )
+
+    if not video_bytes:
+        raise EngineError("Hugging Face Inference returned empty video bytes.")
+    out_mp4.write_bytes(video_bytes)
+
+
 def _load_wan_pipeline(
     model_id: str,
     device: str,
@@ -32,14 +74,11 @@ def _load_wan_pipeline(
         from diffusers.utils import export_to_video, load_image
     except ImportError as exc:
         raise ModelUnavailable(
-            "Wan 2.2 requires torch, diffusers, transformers, accelerate, and sentencepiece. "
-            "Install with: pip install torch diffusers transformers accelerate sentencepiece imageio[ffmpeg]"
+            "Local Diffusers mode requires torch, diffusers, transformers, accelerate, and sentencepiece. "
+            "For a 2 GB VRAM laptop, switch 'Execution Mode' to 'hf_inference (Cloud / 0 GB VRAM)'."
         ) from exc
 
-    resolved_device = device
-    if resolved_device == "auto":
-        resolved_device = "cuda" if torch.cuda.is_available() else "cpu"
-
+    resolved_device = "cuda" if (device == "auto" and torch.cuda.is_available()) else ("cpu" if device == "auto" else device)
     cache_key = (model_id, resolved_device, low_vram_offload, has_image)
     if cache_key in _PIPE_CACHE:
         return _PIPE_CACHE[cache_key], torch, load_image, export_to_video
@@ -69,37 +108,39 @@ def _load_wan_pipeline(
 class WanGenerateTool(BaseTool):
     name = "wan_generate"
     label = "Wan 2.2 TI2V (5B)"
-    description = "Local Text-to-Video & Image-to-Video using Wan-AI/Wan2.2-TI2V-5B-Diffusers."
+    description = "Text-to-Video & Image-to-Video with Wan-AI/Wan2.2-TI2V-5B (Cloud HF Inference for 2GB VRAM, or Local GPU)."
     accepts = "none"
     produces = "video"
     params = [
+        ParamSpec("prompt", "Prompt", "textarea", ""),
         ParamSpec(
-            "prompt",
-            "Prompt",
-            "textarea",
-            "",
+            "execution_mode",
+            "Execution Mode",
+            "choice",
+            "hf_inference (Cloud / 0 GB VRAM)",
+            choices=["hf_inference (Cloud / 0 GB VRAM)", "local_diffusers (24 GB+ VRAM GPU)"],
         ),
+        ParamSpec("hf_token", "HF Token (optional if HF_TOKEN in .env)", "text", ""),
         ParamSpec(
             "negative_prompt",
-            "Negative Prompt",
+            "Negative Prompt (local mode)",
             "text",
             "static, blurry, overexposed, subtitles, watermark, low quality",
         ),
         ParamSpec(
             "resolution",
-            "Resolution",
+            "Resolution (local mode)",
             "choice",
             "480x832 (9:16)",
             choices=list(_RESOLUTIONS.keys()),
         ),
-        ParamSpec("num_frames", "Frames", "int", 49, min=17, max=121),
-        ParamSpec("steps", "Inference Steps", "int", 30, min=10, max=50),
-        ParamSpec("guidance_scale", "Guidance Scale", "slider", 5.0, min=1.0, max=10.0, step=0.5),
-        ParamSpec("fps", "FPS", "int", 24, min=8, max=30),
+        ParamSpec("num_frames", "Frames (local mode)", "int", 49, min=17, max=121),
+        ParamSpec("steps", "Inference Steps (local mode)", "int", 30, min=10, max=50),
+        ParamSpec("guidance_scale", "Guidance Scale (local mode)", "slider", 5.0, min=1.0, max=10.0, step=0.5),
+        ParamSpec("fps", "FPS (local mode)", "int", 24, min=8, max=30),
         ParamSpec("seed", "Seed (-1 = random)", "int", -1, min=-1, max=2147483647),
-        ParamSpec("device", "Device", "choice", "auto", choices=["auto", "cuda", "cpu"]),
-        ParamSpec("low_vram_offload", "CPU Offload (Low VRAM)", "bool", True),
-        ParamSpec("model_id", "Hugging Face Model ID", "text", "Wan-AI/Wan2.2-TI2V-5B-Diffusers"),
+        ParamSpec("low_vram_offload", "CPU Offload (local mode)", "bool", True),
+        ParamSpec("model_id", "Hugging Face Model ID", "text", "Wan-AI/Wan2.2-TI2V-5B"),
     ]
 
     def run(
@@ -115,38 +156,51 @@ class WanGenerateTool(BaseTool):
         has_image = input_path is not None and input_path.suffix.lower() in {
             ".png", ".jpg", ".jpeg", ".webp", ".bmp",
         }
-        pipe, torch, load_image, export_to_video = _load_wan_pipeline(
-            model_id=params["model_id"].strip() or "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
-            device=params["device"],
-            low_vram_offload=bool(params["low_vram_offload"]),
-            has_image=has_image,
-        )
-
-        width, height = _RESOLUTIONS[params["resolution"]]
-        call_kwargs: dict[str, Any] = {
-            "prompt": prompt,
-            "negative_prompt": params["negative_prompt"],
-            "width": width,
-            "height": height,
-            "num_frames": int(params["num_frames"]),
-            "num_inference_steps": int(params["steps"]),
-            "guidance_scale": float(params["guidance_scale"]),
-        }
-        if has_image and input_path is not None:
-            call_kwargs["image"] = load_image(str(input_path)).resize((width, height))
-
-        seed = int(params["seed"])
-        if seed >= 0:
-            call_kwargs["generator"] = torch.Generator(device="cpu").manual_seed(seed)
-
-        result = pipe(**call_kwargs)
-        frames = result.frames[0] if hasattr(result, "frames") else result
+        model_id = params["model_id"].strip() or "Wan-AI/Wan2.2-TI2V-5B"
         out_mp4 = ctx.work_dir / "wan_output.mp4"
-        export_to_video(frames, str(out_mp4), fps=int(params["fps"]))
+
+        if params["execution_mode"].startswith("hf_inference"):
+            _run_hf_inference(
+                model_id=model_id,
+                prompt=prompt,
+                hf_token=params["hf_token"],
+                input_path=input_path,
+                has_image=has_image,
+                out_mp4=out_mp4,
+            )
+        else:
+            local_model = "Wan-AI/Wan2.2-TI2V-5B-Diffusers" if model_id == "Wan-AI/Wan2.2-TI2V-5B" else model_id
+            pipe, torch, load_image, export_to_video = _load_wan_pipeline(
+                model_id=local_model,
+                device="auto",
+                low_vram_offload=bool(params["low_vram_offload"]),
+                has_image=has_image,
+            )
+            width, height = _RESOLUTIONS[params["resolution"]]
+            call_kwargs: dict[str, Any] = {
+                "prompt": prompt,
+                "negative_prompt": params["negative_prompt"],
+                "width": width,
+                "height": height,
+                "num_frames": int(params["num_frames"]),
+                "num_inference_steps": int(params["steps"]),
+                "guidance_scale": float(params["guidance_scale"]),
+            }
+            if has_image and input_path is not None:
+                call_kwargs["image"] = load_image(str(input_path)).resize((width, height))
+            seed = int(params["seed"])
+            if seed >= 0:
+                call_kwargs["generator"] = torch.Generator(device="cpu").manual_seed(seed)
+
+            result = pipe(**call_kwargs)
+            frames = result.frames[0] if hasattr(result, "frames") else result
+            export_to_video(frames, str(out_mp4), fps=int(params["fps"]))
+
         if not out_mp4.exists():
-            raise EngineError("Wan 2.2 pipeline did not produce an output MP4.")
+            raise EngineError("Wan 2.2 did not produce an output MP4.")
 
         meta = probe_media(out_mp4)
-        meta["model_id"] = params["model_id"]
+        meta["model_id"] = model_id
+        meta["execution_mode"] = params["execution_mode"]
         meta["mode"] = "image-to-video" if has_image else "text-to-video"
         return ToolOutput.from_file(out_mp4, kind="video", mime="video/mp4", metadata=meta)

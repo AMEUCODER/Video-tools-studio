@@ -181,34 +181,18 @@ def test_feed_skill_tool_view_and_append(studio_env):
     assert "**Audio Ducking:** Keep BGM at 14% under Dan voiceover." in text
 
 
-def test_wan_generate_tool_mocked_pipeline(studio_env, monkeypatch):
+def test_wan_generate_tool_hf_inference_mock(studio_env, monkeypatch):
     eng = Engine()
-
-    class FakeGenerator:
-        def manual_seed(self, seed):
-            return self
-
-    class FakeTorch:
-        @staticmethod
-        def Generator(device="cpu"):
-            return FakeGenerator()
-
-    def fake_pipe(**_kwargs):
-        class Out:
-            frames = [[]]
-        return Out()
-
-    def fake_export(_frames, out_path, fps=24):
-        _make_mp4(Path(out_path), duration_sec=1.5)
+    mp4_bytes = _make_mp4(studio_env / "sample.mp4", duration_sec=1.5).read_bytes()
 
     monkeypatch.setattr(
-        "engine.tools.wan_generate.tool._load_wan_pipeline",
-        lambda **_kw: (fake_pipe, FakeTorch, lambda p: p, fake_export),
+        "engine.tools.wan_generate.tool._run_hf_inference",
+        lambda **_kw: _kw["out_mp4"].write_bytes(mp4_bytes),
     )
     out = eng.run(
         "wan_generate",
         None,
-        {"prompt": "A calisthenics athlete doing a planche on the beach", "seed": 42},
+        {"prompt": "A calisthenics athlete doing a planche on the beach"},
     )
     assert out.kind == "video"
     assert out.metadata["mode"] == "text-to-video"
